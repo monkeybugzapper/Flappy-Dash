@@ -1,0 +1,1434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flap Dash</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1b2440;
+      --panel: rgba(255, 255, 255, 0.88);
+      --panel-border: rgba(27, 36, 64, 0.14);
+      --accent: #ef476f;
+      --accent-dark: #bb3152;
+      --gold: #ffd166;
+      --leaf: #2f9f70;
+      --sky: #78d7ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #232946;
+      color: var(--ink);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    .game-shell {
+      position: relative;
+      width: min(100vw, 620px);
+      height: min(100vh, 920px);
+      min-height: 480px;
+      overflow: hidden;
+      background: var(--sky);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .hud {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .score-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .score-pill,
+    .control-bar {
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      box-shadow: 0 10px 24px rgba(27, 36, 64, 0.13);
+      backdrop-filter: blur(14px);
+    }
+
+    .score-pill {
+      min-width: 116px;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .label {
+      display: block;
+      color: rgba(27, 36, 64, 0.64);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .value {
+      display: block;
+      margin-top: 3px;
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .control-bar {
+      display: flex;
+      gap: 8px;
+      padding: 7px;
+      border-radius: 8px;
+      pointer-events: auto;
+    }
+
+    .admin-skip {
+      position: absolute;
+      right: 14px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: auto;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.9);
+      color: rgba(27, 36, 64, 0.78);
+      font-size: 12px;
+      font-weight: 900;
+      pointer-events: auto;
+    }
+
+    button {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      box-shadow: inset 0 0 0 1px rgba(27, 36, 64, 0.1);
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #fff6d7;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      pointer-events: none;
+    }
+
+    .message {
+      width: min(100%, 390px);
+      padding: 22px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 24px 70px rgba(27, 36, 64, 0.22);
+      text-align: center;
+      backdrop-filter: blur(16px);
+      pointer-events: auto;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .message[hidden] {
+      display: block;
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+      pointer-events: none;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(34px, 9vw, 52px);
+      font-weight: 950;
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .message p {
+      margin: 12px auto 0;
+      max-width: 28ch;
+      color: rgba(27, 36, 64, 0.72);
+      font-size: 16px;
+      font-weight: 650;
+      line-height: 1.45;
+    }
+
+    .primary-action {
+      width: auto;
+      min-width: 156px;
+      height: 48px;
+      margin-top: 18px;
+      padding: 0 18px;
+      background: var(--accent);
+      color: white;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+    }
+
+    .primary-action:hover {
+      background: var(--accent-dark);
+    }
+
+    .tiny-help {
+      margin-top: 13px;
+      color: rgba(27, 36, 64, 0.56);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    @media (max-width: 640px) {
+      .game-shell {
+        width: 100vw;
+        height: 100vh;
+        min-height: 100vh;
+      }
+
+      .score-pill {
+        min-width: 96px;
+      }
+
+      .value {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Flap Dash game">
+    <canvas id="game" width="540" height="760"></canvas>
+
+    <section class="hud" aria-live="polite">
+      <div class="score-stack">
+        <div class="score-pill">
+          <span class="label">Score</span>
+          <span class="value" id="score">0</span>
+        </div>
+        <div class="score-pill">
+          <span class="label">Best</span>
+          <span class="value" id="best">0</span>
+        </div>
+        <div class="score-pill">
+          <span class="label">Level</span>
+          <span class="value" id="levelLabel">1</span>
+        </div>
+      </div>
+
+      <div class="control-bar" aria-label="Game controls">
+        <button id="pauseButton" type="button" title="Pause or resume" aria-label="Pause or resume">II</button>
+        <button id="restartButton" type="button" title="Restart" aria-label="Restart">&#8635;</button>
+      </div>
+    </section>
+
+    <section class="overlay" aria-live="assertive">
+      <div class="message" id="message">
+        <h1 id="messageTitle">Flap Dash</h1>
+        <p id="messageText">Tap, click, or press Space to flap through the gates.</p>
+        <button class="primary-action" id="playButton" type="button">Start</button>
+        <div class="tiny-help">Space / click / tap to flap</div>
+      </div>
+    </section>
+
+    <button class="admin-skip" id="adminSkipButton" type="button" title="Admin boss skip">Admin</button>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.querySelector("#score");
+    const bestEl = document.querySelector("#best");
+    const levelLabelEl = document.querySelector("#levelLabel");
+    const message = document.querySelector("#message");
+    const messageTitle = document.querySelector("#messageTitle");
+    const messageText = document.querySelector("#messageText");
+    const playButton = document.querySelector("#playButton");
+    const pauseButton = document.querySelector("#pauseButton");
+    const restartButton = document.querySelector("#restartButton");
+    const adminSkipButton = document.querySelector("#adminSkipButton");
+
+    const state = {
+      phase: "ready",
+      score: 0,
+      best: Number(localStorage.getItem("flapDashBest") || 0),
+      time: 0,
+      lastFrame: performance.now(),
+      pipes: [],
+      noPipesRun: false,
+      clouds: [],
+      particles: [],
+      missiles: [],
+      banner: { text: "", timer: 0, color: "#ffd166" },
+      groundOffset: 0,
+      pipeTimer: 0,
+      shake: 0,
+      boss: {
+        active: false,
+        type: "mario",
+        defeated: {},
+        survived: 0,
+        missileTimer: 0,
+        grace: 0,
+        warningTimer: 0,
+        warioTarget: "top",
+        finale: false,
+        finaleTimer: 0,
+        pipeDrop: 0,
+        marioSquashed: false
+      }
+    };
+
+    const bird = {
+      x: 0,
+      y: 0,
+      radius: 18,
+      velocity: 0,
+      rotation: 0,
+      wing: 0
+    };
+
+    const config = {
+      gravity: 1720,
+      flapPower: -520,
+      pipeSpeed: 205,
+      pipeWidth: 76,
+      pipeGap: 178,
+      pipeEvery: 1.35,
+      groundHeight: 96,
+      bossScore: 25,
+      bossSurvival: 15,
+      bossGrace: 1.5,
+      bosses: {
+        mario: { name: "Mario", score: 25, color: "#d62828" },
+        luigi: { name: "Luigi", score: 50, color: "#2f9f70" },
+        wario: { name: "Wario", score: 75, color: "#8a3ffc" },
+        waluigi: { name: "Waluigi", score: 100, color: "#6d28d9" }
+      },
+      bossOrder: ["mario", "luigi", "wario", "waluigi"],
+      adminPasscode: "676767",
+      scoreTeleportPasscode: "123456789"
+    };
+
+    bestEl.textContent = state.best;
+
+    function resizeCanvas() {
+      const shell = canvas.parentElement.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(shell.width * ratio);
+      canvas.height = Math.floor(shell.height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      resetScene(false);
+    }
+
+    function width() {
+      return canvas.width / (window.devicePixelRatio || 1);
+    }
+
+    function height() {
+      return canvas.height / (window.devicePixelRatio || 1);
+    }
+
+    function playableHeight() {
+      return height() - config.groundHeight;
+    }
+
+    function resetScene(showReady = true) {
+      bird.x = Math.max(82, width() * 0.27);
+      bird.y = playableHeight() * 0.44;
+      bird.velocity = 0;
+      bird.rotation = 0;
+      bird.wing = 0;
+      state.score = 0;
+      state.pipeTimer = 0;
+      state.groundOffset = 0;
+      state.shake = 0;
+      state.pipes = [];
+      state.noPipesRun = false;
+      state.particles = [];
+      state.missiles = [];
+      state.banner = { text: "", timer: 0, color: "#ffd166" };
+      resetBoss();
+      makeClouds();
+      updateScore();
+      if (showReady) {
+        state.phase = "ready";
+        showMessage("Flap Dash", "Tap, click, or press Space to flap through the gates.", "Start");
+      }
+    }
+
+    function makeClouds() {
+      const cloudCount = Math.max(5, Math.floor(width() / 105));
+      state.clouds = Array.from({ length: cloudCount }, (_, index) => ({
+        x: (index / cloudCount) * width() + Math.random() * 80,
+        y: 48 + Math.random() * playableHeight() * 0.45,
+        scale: 0.75 + Math.random() * 0.75,
+        speed: 11 + Math.random() * 20
+      }));
+    }
+
+    function startGame() {
+      resetScene(false);
+      state.phase = "playing";
+      state.lastFrame = performance.now();
+      hideMessage();
+      flap();
+    }
+
+    function gameOver() {
+      if (state.phase === "ended" || state.phase === "won" || state.phase === "finale") return;
+      state.phase = "ended";
+      state.shake = 16;
+      state.best = Math.max(state.best, state.score);
+      localStorage.setItem("flapDashBest", state.best);
+      bestEl.textContent = state.best;
+      burst(bird.x, bird.y);
+      showMessage("Game Over", `Score ${state.score}. Best ${state.best}.`, "Try Again");
+    }
+
+    function winGame() {
+      if (state.phase === "won") return;
+      state.phase = "won";
+      state.best = Math.max(state.best, state.score);
+      localStorage.setItem("flapDashBest", state.best);
+      bestEl.textContent = state.best;
+      burst(width() * 0.5, playableHeight() * 0.35, 42, "#ffd166");
+      const bossName = currentBoss().name;
+      const winText = state.boss.type === "mario"
+        ? "You survived Mario's missile storm and turned his own pipe against him."
+        : `You survived ${bossName}'s level.`;
+      showMessage("You Win!", winText, "Play Again");
+    }
+
+    function completeBossLevel() {
+      const completedType = state.boss.type;
+      state.boss.defeated[completedType] = true;
+      state.best = Math.max(state.best, state.score);
+      localStorage.setItem("flapDashBest", state.best);
+      bestEl.textContent = state.best;
+      burst(width() * 0.48, playableHeight() * 0.42, 34, currentBoss().color);
+
+      state.phase = "playing";
+      state.boss.active = false;
+      state.boss.survived = 0;
+      state.boss.missileTimer = 0;
+      state.boss.grace = config.bossGrace;
+      state.boss.warningTimer = 0;
+      state.boss.finale = false;
+      state.boss.finaleTimer = 0;
+      state.boss.pipeDrop = 0;
+      state.boss.marioSquashed = false;
+      state.noPipesRun = false;
+      state.pipes = [];
+      state.missiles = [];
+      state.pipeTimer = -0.6;
+      state.shake = 0;
+      showBanner(`${currentBoss().name} cleared`, currentBoss().color);
+      updateScore();
+      bird.x = Math.max(96, width() * 0.24);
+      bird.y = playableHeight() * 0.42;
+      bird.velocity = config.flapPower * 0.45;
+      bird.rotation = 0;
+      bird.wing = 1;
+      hideMessage();
+    }
+
+    function resetBoss() {
+      state.boss.active = false;
+      state.boss.type = "mario";
+      state.boss.defeated = {};
+      state.boss.survived = 0;
+      state.boss.missileTimer = 0;
+      state.boss.grace = 0;
+      state.boss.warningTimer = 0;
+      state.boss.warioTarget = "top";
+      state.boss.finale = false;
+      state.boss.finaleTimer = 0;
+      state.boss.pipeDrop = 0;
+      state.boss.marioSquashed = false;
+    }
+
+    function currentBoss() {
+      return config.bosses[state.boss.type] || config.bosses.mario;
+    }
+
+    function bossForScore(score) {
+      return config.bossOrder.find((type) => {
+        const boss = config.bosses[type];
+        return score >= boss.score && !state.boss.defeated[type];
+      });
+    }
+
+    function activateBoss(type = "mario") {
+      state.boss.active = true;
+      state.boss.type = type;
+      state.boss.survived = 0;
+      state.boss.grace = config.bossGrace;
+      state.boss.missileTimer = config.bossGrace;
+      state.boss.warningTimer = 3.2;
+      state.boss.warioTarget = "top";
+      state.pipes = [];
+      state.missiles = [];
+      state.shake = 10;
+      updateScore();
+      showBanner(`${currentBoss().name} fight`, currentBoss().color);
+      burst(width() - 86, playableHeight() - 50, 26, currentBoss().color);
+    }
+
+    function skipToBoss(type = "mario") {
+      resetScene(false);
+      state.phase = "paused";
+      state.noPipesRun = true;
+      state.score = config.bosses[type]?.score || config.bossScore;
+      state.lastFrame = performance.now();
+      bird.x = Math.max(96, width() * 0.24);
+      bird.y = playableHeight() * 0.35;
+      bird.velocity = 0;
+      bird.rotation = 0;
+      bird.wing = 1;
+      updateScore();
+      config.bossOrder.forEach((bossType) => {
+        if (config.bosses[bossType].score < state.score) {
+          state.boss.defeated[bossType] = true;
+        }
+      });
+      activateBoss(type);
+      state.shake = 0;
+      state.pipes = [];
+      state.missiles = [];
+      showMessage(`${currentBoss().name} Ready`, "Level loaded. Press Resume, Space, or tap when you are ready.", "Resume");
+    }
+
+    function teleportToScore(score) {
+      resetScene(false);
+      state.phase = "paused";
+      state.noPipesRun = false;
+      state.score = Math.max(0, Math.floor(score));
+      state.lastFrame = performance.now();
+      bird.x = Math.max(96, width() * 0.24);
+      bird.y = playableHeight() * 0.42;
+      bird.velocity = 0;
+      bird.rotation = 0;
+      bird.wing = 1;
+      state.pipes = [];
+      state.missiles = [];
+      state.pipeTimer = -0.8;
+      config.bossOrder.forEach((bossType) => {
+        state.boss.defeated[bossType] = config.bosses[bossType].score < state.score;
+      });
+      updateScore();
+
+      const nextBoss = bossForScore(state.score);
+      if (nextBoss) {
+        activateBoss(nextBoss);
+        state.shake = 0;
+        state.pipes = [];
+        state.missiles = [];
+        showMessage(`${currentBoss().name} Ready`, `Teleported to score ${state.score}. Press Resume when ready.`, "Resume");
+        return;
+      }
+
+      showMessage("Score Teleport", `Teleported to score ${state.score}. Press Resume when ready.`, "Resume");
+    }
+
+    function requestScoreTeleport() {
+      const scoreText = window.prompt("Enter score number");
+      if (scoreText === null) return;
+      const score = Number(scoreText);
+      if (Number.isFinite(score) && score >= 0) {
+        teleportToScore(score);
+      } else {
+        showMessage("Invalid Score", "Enter a number that is 0 or higher.", "Continue");
+      }
+    }
+
+    function requestAdminSkip() {
+      const passcode = window.prompt("Admin passcode");
+      if (passcode === config.adminPasscode) {
+        const level = window.prompt("Choose level: 1 Mario, 2 Luigi, 3 Wario, 4 Waluigi");
+        const choices = {
+          "1": "mario",
+          mario: "mario",
+          "2": "luigi",
+          luigi: "luigi",
+          "3": "wario",
+          wario: "wario",
+          "4": "waluigi",
+          waluigi: "waluigi"
+        };
+        const bossType = choices[String(level || "").trim().toLowerCase()];
+        if (bossType) {
+          skipToBoss(bossType);
+        } else if (level !== null) {
+          showMessage("Level Missing", "Use 1, 2, 3, or 4 after the admin passcode.", "Continue");
+        }
+      } else if (passcode === config.scoreTeleportPasscode) {
+        requestScoreTeleport();
+      } else if (passcode !== null) {
+        showMessage("Access Denied", "That passcode did not match.", "Continue");
+      }
+    }
+
+    function togglePause() {
+      if (state.phase === "playing") {
+        state.phase = "paused";
+        showMessage("Paused", "Take a breath. The next flap resumes the run.", "Resume");
+      } else if (state.phase === "paused") {
+        state.phase = "playing";
+        state.lastFrame = performance.now();
+        if (state.boss.active) {
+          state.boss.grace = config.bossGrace;
+          state.boss.missileTimer = config.bossGrace;
+          bird.velocity = config.flapPower * 0.8;
+          bird.wing = 1;
+        }
+        hideMessage();
+      }
+    }
+
+    function flap() {
+      if (state.phase === "ready" || state.phase === "ended" || state.phase === "won") {
+        startGame();
+        return;
+      }
+      if (state.phase === "paused") {
+        togglePause();
+        return;
+      }
+      bird.velocity = config.flapPower;
+      bird.wing = 1;
+      burst(bird.x - 12, bird.y + 8, 5, "#ffffff");
+    }
+
+    function spawnPipe() {
+      const margin = 58;
+      const topLimit = playableHeight() - config.pipeGap - margin;
+      const topHeight = margin + Math.random() * Math.max(80, topLimit - margin);
+      state.pipes.push({
+        x: width() + config.pipeWidth,
+        top: topHeight,
+        bottom: topHeight + config.pipeGap,
+        scored: false
+      });
+    }
+
+    function update(dt) {
+      state.time += dt;
+      state.banner.timer = Math.max(0, state.banner.timer - dt);
+      state.groundOffset = (state.groundOffset + config.pipeSpeed * dt) % 44;
+      state.clouds.forEach((cloud) => {
+        cloud.x -= cloud.speed * dt;
+        if (cloud.x < -120) {
+          cloud.x = width() + 80;
+          cloud.y = 38 + Math.random() * playableHeight() * 0.45;
+        }
+      });
+
+      if (state.phase === "finale") {
+        updateFinale(dt);
+        updateParticles(dt);
+        return;
+      }
+
+      if (state.phase !== "playing") {
+        bird.y += Math.sin(state.time * 3.2) * 0.18;
+        bird.wing = Math.max(0, bird.wing - dt * 3);
+        updateParticles(dt);
+        return;
+      }
+
+      if (!state.boss.active && !state.noPipesRun) {
+        state.pipeTimer += dt;
+        if (state.pipeTimer >= config.pipeEvery) {
+          state.pipeTimer = 0;
+          spawnPipe();
+        }
+      }
+
+      bird.velocity += config.gravity * dt;
+      bird.y += bird.velocity * dt;
+      bird.rotation = Math.max(-0.55, Math.min(1.25, bird.velocity / 720));
+      bird.wing = Math.max(0, bird.wing - dt * 5);
+
+      if (state.boss.active) {
+        updateBoss(dt);
+      } else {
+        state.pipes.forEach((pipe) => {
+          pipe.x -= config.pipeSpeed * dt;
+          if (!pipe.scored && pipe.x + config.pipeWidth < bird.x - bird.radius) {
+            pipe.scored = true;
+            state.score += 1;
+            updateScore();
+            burst(bird.x, bird.y, 8, "#ffd166");
+            const nextBoss = bossForScore(state.score);
+            if (nextBoss) {
+              activateBoss(nextBoss);
+            }
+          }
+        });
+
+        state.pipes = state.pipes.filter((pipe) => pipe.x > -config.pipeWidth - 20);
+      }
+      updateParticles(dt);
+      checkCollisions();
+    }
+
+    function updateBoss(dt) {
+      state.boss.survived += dt;
+      state.boss.grace = Math.max(0, state.boss.grace - dt);
+      state.boss.missileTimer -= dt;
+      state.boss.warningTimer -= dt;
+      if (state.boss.missileTimer <= 0) {
+        spawnBossAttack();
+      }
+
+      state.missiles.forEach((missile) => {
+        if (missile.kind === "grabber") {
+          updateMarioGrabber(missile, dt);
+        } else {
+          missile.x += missile.vx * dt;
+          missile.y += missile.vy * dt;
+          missile.spin += dt * 12;
+        }
+      });
+      state.missiles = state.missiles.filter((missile) => missile.x > -160 && missile.x < width() + 160 && missile.y > -160 && missile.y < playableHeight() + 160);
+
+      if (state.boss.type === "wario" && state.boss.warningTimer <= 0) {
+        if (!birdInWarioZone()) {
+          burst(bird.x, bird.y, 24, "#8a3ffc");
+          gameOver();
+          return;
+        }
+        state.boss.warioTarget = state.boss.warioTarget === "top" ? "bottom" : "top";
+        state.boss.warningTimer = 3.2;
+        burst(width() * 0.5, state.boss.warioTarget === "top" ? 70 : playableHeight() - 70, 12, "#ffd166");
+      }
+
+      if (state.boss.survived >= config.bossSurvival) {
+        beginFinale();
+      }
+    }
+
+    function spawnBossAttack() {
+      if (state.boss.type === "luigi") {
+        state.boss.missileTimer = 3.4;
+        spawnLuigiMissile();
+        return;
+      }
+      if (state.boss.type === "wario") {
+        state.boss.missileTimer = 1;
+        return;
+      }
+      if (state.boss.type === "waluigi") {
+        state.boss.missileTimer = 5;
+        spawnMarioGrabber();
+        return;
+      }
+      state.boss.missileTimer = Math.max(0.42, 1.05 - state.boss.survived * 0.006);
+      spawnMissile();
+    }
+
+    function spawnMissile() {
+      const origin = marioPosition();
+      const targetY = bird.y + bird.velocity * 0.16 + (Math.random() - 0.5) * 54;
+      const dx = bird.x - origin.x;
+      const dy = targetY - origin.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const speed = 245 + Math.min(155, state.boss.survived * 2.2);
+      state.missiles.push({
+        x: origin.x - 20,
+        y: origin.y - 26,
+        vx: (dx / length) * speed,
+        vy: (dy / length) * speed,
+        radius: 11,
+        kind: "missile",
+        spin: 0
+      });
+    }
+
+    function spawnLuigiMissile() {
+      state.missiles.push({
+        x: width() + 72,
+        y: playableHeight() * 0.48,
+        vx: -245,
+        vy: 0,
+        radius: 24,
+        kind: "luigi-l",
+        spin: 0
+      });
+    }
+
+    function spawnMarioGrabber() {
+      const origin = marioPosition();
+      state.missiles.push({
+        x: origin.x - 24,
+        y: origin.y - 52,
+        vx: -130,
+        vy: -28,
+        radius: 24,
+        kind: "grabber",
+        mode: "chase",
+        age: 0,
+        spin: 0
+      });
+    }
+
+    function updateMarioGrabber(missile, dt) {
+      missile.age += dt;
+      if (missile.mode === "chase" && missile.age >= 5) {
+        missile.mode = "fall";
+        missile.vx = -65;
+        missile.vy = 80;
+      }
+
+      if (missile.mode === "chase") {
+        const dx = bird.x - missile.x;
+        const dy = bird.y - missile.y;
+        const length = Math.hypot(dx, dy) || 1;
+        missile.vx += (dx / length) * 110 * dt;
+        missile.vy += (dy / length) * 110 * dt;
+        const speed = Math.hypot(missile.vx, missile.vy) || 1;
+        const cap = 155;
+        missile.vx = (missile.vx / speed) * Math.min(speed, cap);
+        missile.vy = (missile.vy / speed) * Math.min(speed, cap);
+      } else if (missile.mode === "fall") {
+        missile.vy += config.gravity * 0.72 * dt;
+        if (missile.y >= playableHeight() - 70) {
+          missile.y = playableHeight() - 70;
+          missile.vx = -275;
+          missile.vy = 0;
+          missile.mode = "run";
+        }
+      }
+
+      missile.x += missile.vx * dt;
+      missile.y += missile.vy * dt;
+      missile.spin += dt * 12;
+    }
+
+    function birdInWarioZone() {
+      if (state.boss.warioTarget === "top") {
+        return bird.y < playableHeight() * 0.34;
+      }
+      return bird.y > playableHeight() * 0.66;
+    }
+
+    function beginFinale() {
+      if (state.boss.type !== "mario") {
+        completeBossLevel();
+        return;
+      }
+      state.phase = "finale";
+      state.boss.finale = true;
+      state.boss.finaleTimer = 0;
+      state.boss.pipeDrop = 0;
+      state.missiles = [{
+        x: width() - 86,
+        y: 98,
+        vx: -95,
+        vy: 0,
+        radius: 12,
+        spin: 0,
+        finale: true
+      }];
+      state.shake = 12;
+    }
+
+    function updateFinale(dt) {
+      state.boss.finaleTimer += dt;
+      bird.y += Math.sin(state.time * 5) * 0.15;
+      bird.velocity *= 0.96;
+      bird.rotation *= 0.92;
+
+      state.missiles.forEach((missile) => {
+        missile.x += missile.vx * dt;
+        missile.y += missile.vy * dt;
+        missile.spin += dt * 16;
+      });
+
+      if (state.boss.finaleTimer > 0.72) {
+        state.boss.pipeDrop = Math.min(78, state.boss.pipeDrop + 310 * dt);
+      }
+      if (state.boss.pipeDrop >= 76 && !state.boss.marioSquashed) {
+        state.boss.marioSquashed = true;
+        state.shake = 22;
+        burst(width() - 82, playableHeight() - 24, 34, "#47d18d");
+      }
+      if (state.boss.finaleTimer > 2.25) {
+        completeBossLevel();
+      }
+    }
+
+    function updateParticles(dt) {
+      state.particles.forEach((particle) => {
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vy += 580 * dt;
+        particle.life -= dt;
+      });
+      state.particles = state.particles.filter((particle) => particle.life > 0);
+      state.shake = Math.max(0, state.shake - dt * 50);
+    }
+
+    function checkCollisions() {
+      const inBossGrace = state.boss.active && state.boss.grace > 0;
+      if (!inBossGrace && (bird.y - bird.radius < 0 || bird.y + bird.radius > playableHeight())) {
+        gameOver();
+        return;
+      }
+
+      if (!state.noPipesRun) {
+        for (const pipe of state.pipes) {
+          const hitTop = circleHitsRect(bird.x, bird.y, bird.radius, pipe.x, 0, config.pipeWidth, pipe.top);
+          const hitBottom = circleHitsRect(bird.x, bird.y, bird.radius, pipe.x, pipe.bottom, config.pipeWidth, playableHeight() - pipe.bottom);
+          if (hitTop || hitBottom) {
+            gameOver();
+            return;
+          }
+        }
+      }
+
+      if (state.boss.grace <= 0) {
+        for (const missile of state.missiles) {
+          if (missileHitsBird(missile)) {
+            burst(bird.x, bird.y, 24, "#ef476f");
+            gameOver();
+            return;
+          }
+        }
+      }
+    }
+
+    function missileHitsBird(missile) {
+      if (missile.kind === "luigi-l") {
+        return circleHitsRect(bird.x, bird.y, bird.radius, missile.x - 76, missile.y - 15, 152, 30)
+          || circleHitsRect(bird.x, bird.y, bird.radius, missile.x + 46, missile.y - 15, 30, 118);
+      }
+      const dx = bird.x - missile.x;
+      const dy = bird.y - missile.y;
+      return Math.hypot(dx, dy) < bird.radius + missile.radius - 3;
+    }
+
+    function marioPosition() {
+      return {
+        x: width() - 72,
+        y: playableHeight() - 8
+      };
+    }
+
+    function circleHitsRect(cx, cy, radius, rx, ry, rw, rh) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy <= radius * radius;
+    }
+
+    function burst(x, y, count = 12, color = "#ef476f") {
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 70 + Math.random() * 160;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 0.35 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function updateScore() {
+      scoreEl.textContent = state.score;
+      const nextBoss = bossForScore(state.score);
+      if (nextBoss) {
+        levelLabelEl.textContent = config.bosses[nextBoss].name;
+      } else if (state.score < 25) {
+        levelLabelEl.textContent = "1";
+      } else if (state.score < 50) {
+        levelLabelEl.textContent = "2";
+      } else if (state.score < 75) {
+        levelLabelEl.textContent = "3";
+      } else if (state.score < 100) {
+        levelLabelEl.textContent = "4";
+      } else {
+        levelLabelEl.textContent = "Final";
+      }
+    }
+
+    function showBanner(text, color = "#ffd166") {
+      state.banner.text = text;
+      state.banner.color = color;
+      state.banner.timer = 2.2;
+    }
+
+    function showMessage(title, text, buttonText) {
+      messageTitle.textContent = title;
+      messageText.textContent = text;
+      playButton.textContent = buttonText;
+      message.hidden = false;
+    }
+
+    function hideMessage() {
+      message.hidden = true;
+    }
+
+    function draw() {
+      const w = width();
+      const h = height();
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+      if (state.shake > 0) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      }
+      drawSky(w, h);
+      drawClouds();
+      drawPipes();
+      drawBoss();
+      drawMissiles();
+      drawGround(w, h);
+      drawParticles();
+      drawBird();
+      drawBossHud();
+      drawBanner();
+      ctx.restore();
+    }
+
+    function drawSky(w, h) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, "#65d3ff");
+      gradient.addColorStop(0.55, "#b5f0ff");
+      gradient.addColorStop(1, "#f8e9a1");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "rgba(255,255,255,0.32)";
+      for (let i = 0; i < 9; i += 1) {
+        const y = 36 + i * 76 + Math.sin(state.time + i) * 4;
+        ctx.fillRect(0, y, w, 2);
+      }
+    }
+
+    function drawClouds() {
+      for (const cloud of state.clouds) {
+        ctx.save();
+        ctx.translate(cloud.x, cloud.y);
+        ctx.scale(cloud.scale, cloud.scale);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+        roundedBlob(-36, 0, 36);
+        roundedBlob(0, -12, 46);
+        roundedBlob(38, 2, 32);
+        ctx.fillRect(-42, 4, 92, 28);
+        ctx.restore();
+      }
+    }
+
+    function roundedBlob(x, y, radius) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPipes() {
+      for (const pipe of state.pipes) {
+        drawPipe(pipe.x, 0, config.pipeWidth, pipe.top, true);
+        drawPipe(pipe.x, pipe.bottom, config.pipeWidth, playableHeight() - pipe.bottom, false);
+      }
+    }
+
+    function drawBoss() {
+      if (!state.boss.active && state.phase !== "finale" && state.phase !== "won") return;
+      const mario = marioPosition();
+      const pipeX = mario.x - 34;
+      const pipeY = 0 + state.boss.pipeDrop;
+      const pipeHeight = 116;
+
+      if (state.boss.type === "mario" || state.phase === "finale") {
+        drawPipe(pipeX, pipeY, 68, pipeHeight, true);
+      }
+      drawCharacter(mario.x, mario.y, state.boss.type, state.boss.marioSquashed);
+      if (state.boss.type === "wario") {
+        drawWarioZones();
+      }
+    }
+
+    function drawMissiles() {
+      for (const missile of state.missiles) {
+        if (missile.kind === "luigi-l") {
+          drawLuigiMissile(missile);
+          continue;
+        }
+        if (missile.kind === "grabber") {
+          drawCharacter(missile.x, missile.y + 78, "mario", false, 0.72);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(missile.x, missile.y);
+        ctx.rotate(Math.atan2(missile.vy, missile.vx));
+        ctx.fillStyle = "#e63946";
+        roundRect(-18, -7, 30, 14, 6);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-4, -5, 7, 10);
+        ctx.fillStyle = "#1b2440";
+        ctx.beginPath();
+        ctx.moveTo(12, -9);
+        ctx.lineTo(28, 0);
+        ctx.lineTo(12, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.moveTo(-18, -6);
+        ctx.lineTo(-31 - Math.sin(missile.spin) * 5, 0);
+        ctx.lineTo(-18, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawLuigiMissile(missile) {
+      ctx.save();
+      ctx.translate(missile.x, missile.y);
+      ctx.fillStyle = "#2f9f70";
+      roundRect(-76, -15, 152, 30, 8);
+      roundRect(46, -15, 30, 118, 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-48, -8, 58, 16);
+      ctx.fillRect(54, 18, 14, 46);
+      ctx.fillStyle = "#1b2440";
+      ctx.beginPath();
+      ctx.moveTo(-94, 0);
+      ctx.lineTo(-76, -18);
+      ctx.lineTo(-76, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWarioZones() {
+      const isTop = state.boss.warioTarget === "top";
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = isTop ? "#ffd166" : "#8a3ffc";
+      if (isTop) {
+        ctx.fillRect(0, 0, width(), playableHeight() * 0.34);
+      } else {
+        ctx.fillRect(0, playableHeight() * 0.66, width(), playableHeight() * 0.34);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#1b2440";
+      ctx.font = "950 34px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isTop ? "TOP!" : "BOTTOM!", width() / 2, isTop ? 88 : playableHeight() - 70);
+      ctx.restore();
+    }
+
+    function drawCharacter(x, y, type = "mario", squashed = false, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      if (squashed) {
+        ctx.scale(1.22, 0.34);
+        ctx.translate(0, 58);
+      }
+
+      const colors = {
+        mario: { shirt: "#d62828", overalls: "#2f55d4", hat: "#d62828", skin: "#f4b183" },
+        luigi: { shirt: "#2f9f70", overalls: "#2f55d4", hat: "#2f9f70", skin: "#f4b183" },
+        wario: { shirt: "#ffd166", overalls: "#8a3ffc", hat: "#ffd166", skin: "#f4b183" },
+        waluigi: { shirt: "#6d28d9", overalls: "#1b2440", hat: "#6d28d9", skin: "#f4b183" }
+      };
+      const color = colors[type] || colors.mario;
+
+      ctx.fillStyle = color.overalls;
+      roundRect(-17, -39, 34, 34, 7);
+      ctx.fillStyle = color.shirt;
+      roundRect(-23, -66, 46, 29, 7);
+      ctx.fillStyle = color.skin;
+      ctx.beginPath();
+      ctx.arc(0, -69, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = color.hat;
+      ctx.fillRect(-20, -85, 40, 10);
+      roundRect(-16, -96, 32, 15, 7);
+      ctx.fillStyle = "#1b2440";
+      ctx.fillRect(type === "waluigi" ? -8 : -12, -69, type === "wario" ? 30 : 24, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-7, -76, 5, 5);
+      ctx.fillRect(8, -76, 5, 5);
+      ctx.fillStyle = color.skin;
+      ctx.fillRect(-32, -41, 15, 18);
+      ctx.fillRect(17, -41, 15, 18);
+      ctx.fillStyle = "#5b371b";
+      roundRect(-23, -8, 16, 10, 4);
+      roundRect(7, -8, 16, 10, 4);
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(-8, -28, 3, 0, Math.PI * 2);
+      ctx.arc(8, -28, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawBossHud() {
+      if (!state.boss.active || state.phase === "won") return;
+      const remaining = Math.max(0, Math.ceil(config.bossSurvival - state.boss.survived));
+      const y = width() < 520 ? 152 : 18;
+      const progress = Math.max(0, Math.min(1, state.boss.survived / config.bossSurvival));
+      const label = state.boss.grace > 0
+        ? `GET READY: ${Math.ceil(state.boss.grace)}`
+        : state.phase === "finale"
+          ? "FINISH HIM!"
+          : state.boss.type === "wario"
+            ? `${currentBoss().name}: ${state.boss.warioTarget.toUpperCase()} ${Math.ceil(Math.max(0, state.boss.warningTimer))}`
+            : `${currentBoss().name.toUpperCase()}: ${remaining}s`;
+      ctx.save();
+      ctx.fillStyle = "rgba(27, 36, 64, 0.76)";
+      roundRect(width() / 2 - 112, y, 224, 50, 8);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      roundRect(width() / 2 - 96, y + 35, 192, 6, 3);
+      ctx.fillStyle = currentBoss().color;
+      roundRect(width() / 2 - 96, y + 35, 192 * progress, 6, 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 15px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, width() / 2, y + 19);
+      ctx.restore();
+    }
+
+    function drawBanner() {
+      if (state.banner.timer <= 0) return;
+      const alpha = Math.min(1, state.banner.timer / 0.45);
+      const y = height() * 0.24 - Math.max(0, 1 - alpha) * 20;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(27, 36, 64, 0.82)";
+      roundRect(width() / 2 - 142, y - 25, 284, 50, 8);
+      ctx.fillStyle = state.banner.color;
+      ctx.fillRect(width() / 2 - 122, y + 18, 244, 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "950 20px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.banner.text.toUpperCase(), width() / 2, y - 2);
+      ctx.restore();
+    }
+
+    function drawPipe(x, y, pipeWidth, pipeHeight, flipped) {
+      const capHeight = 28;
+      const capY = flipped ? y + pipeHeight - capHeight : y;
+      const bodyY = flipped ? y : y + capHeight;
+      const bodyHeight = Math.max(0, pipeHeight - capHeight);
+      const gradient = ctx.createLinearGradient(x, 0, x + pipeWidth, 0);
+      gradient.addColorStop(0, "#1f8d66");
+      gradient.addColorStop(0.45, "#47d18d");
+      gradient.addColorStop(1, "#14694f");
+
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x + 8, bodyY, pipeWidth - 16, bodyHeight);
+      ctx.fillStyle = "#137052";
+      ctx.fillRect(x + pipeWidth - 18, bodyY, 7, bodyHeight);
+      ctx.fillStyle = gradient;
+      roundRect(x, capY, pipeWidth, capHeight, 7);
+      ctx.fillStyle = "rgba(255,255,255,0.24)";
+      ctx.fillRect(x + 14, bodyY + 8, 8, Math.max(0, bodyHeight - 16));
+    }
+
+    function drawGround(w, h) {
+      const top = playableHeight();
+      ctx.fillStyle = "#386641";
+      ctx.fillRect(0, top, w, 14);
+      ctx.fillStyle = "#f4c95d";
+      ctx.fillRect(0, top + 14, w, h - top - 14);
+      ctx.fillStyle = "rgba(106, 76, 58, 0.2)";
+      for (let x = -44 - state.groundOffset; x < w + 44; x += 44) {
+        ctx.beginPath();
+        ctx.moveTo(x, top + 38);
+        ctx.lineTo(x + 26, top + 22);
+        ctx.lineTo(x + 54, top + 38);
+        ctx.lineTo(x + 28, top + 52);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawParticles() {
+      for (const particle of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life / 0.7);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawBird() {
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      ctx.rotate(bird.rotation);
+
+      if (state.boss.active && state.boss.grace > 0) {
+        ctx.save();
+        ctx.rotate(-bird.rotation);
+        ctx.globalAlpha = 0.26 + Math.sin(state.time * 18) * 0.08;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 35 + Math.sin(state.time * 8) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = currentBoss().color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = "#f7b801";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.ellipse(-5, 8, 16, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      const wingLift = bird.wing * -13 + Math.sin(state.time * 18) * 2;
+      ctx.fillStyle = "#ef476f";
+      ctx.beginPath();
+      ctx.ellipse(-7, 6 + wingLift, 9, 16, -0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(10, -7, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#1b2440";
+      ctx.beginPath();
+      ctx.arc(12.5, -6.5, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f77f00";
+      ctx.beginPath();
+      ctx.moveTo(20, -1);
+      ctx.lineTo(36, 4);
+      ctx.lineTo(20, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.033, (now - state.lastFrame) / 1000);
+      state.lastFrame = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    playButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (state.phase === "paused") togglePause();
+      else startGame();
+    });
+
+    pauseButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      togglePause();
+    });
+
+    restartButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      startGame();
+    });
+
+    adminSkipButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      requestAdminSkip();
+    });
+
+    canvas.addEventListener("pointerdown", flap);
+
+    window.addEventListener("keydown", (event) => {
+      if (event.code === "Space" || event.code === "ArrowUp") {
+        event.preventDefault();
+        flap();
+      }
+      if (event.code === "KeyP") {
+        togglePause();
+      }
+      if (event.code === "KeyR") {
+        startGame();
+      }
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
